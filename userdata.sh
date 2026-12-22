@@ -28,8 +28,8 @@ fi
 mountpoint -q "$EFS_MOUNT" || mount "$EFS_MOUNT"
 
 # A senha não é escrita no compose nem no repositório.
-install -m 600 /dev/null /opt/wordpress/.env
-printf 'WORDPRESS_DB_PASSWORD=%s\n' "$DB_PASS" > /opt/wordpress/.env
+install -m 600 /dev/null /opt/wordpress/db_password
+printf '%s' "$DB_PASS" > /opt/wordpress/db_password
 unset DB_PASS
 
 cat > /opt/wordpress/compose.yaml <<EOF
@@ -43,11 +43,16 @@ services:
       WORDPRESS_DB_HOST: "${RDS_ENDPOINT}:${RDS_PORT}"
       WORDPRESS_DB_NAME: "${DB_NAME}"
       WORDPRESS_DB_USER: "${DB_USER}"
-      WORDPRESS_DB_PASSWORD: "\${WORDPRESS_DB_PASSWORD}"
+      WORDPRESS_DB_PASSWORD_FILE: "/run/secrets/db_password"
     volumes:
       - "${EFS_MOUNT}:/var/www/html"
+    secrets:
+      - db_password
+secrets:
+  db_password:
+    file: /opt/wordpress/db_password
 EOF
 
 cd /opt/wordpress
-docker compose --env-file .env up -d
+docker compose up -d
 docker compose ps
